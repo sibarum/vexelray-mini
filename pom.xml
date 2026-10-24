@@ -43,6 +43,8 @@
           "mvn exec:exec -Dmy.setting=48" runs the app with the default and reports a measurement of nothing.
         -->
         <app.jvmArgs></app.jvmArgs>
+        <!-- What the fonts' atlases hold: sdf (one channel) or msdf (three). -Dfonts.type=msdf to compare. -->
+        <fonts.type>sdf</fonts.type>
     </properties>
 
     <dependencies>
@@ -53,6 +55,12 @@
             <groupId>dev.vexelray.framework</groupId>
             <artifactId>vexelray-framework-shell</artifactId>
             <version>${vexelray-framework.version}</version>
+            <!-- Size probe: SupirVast's CPU backend (Truffle) and its bundled spirv-* tools are build-time and test
+                 tooling; a running application lowers to SPIR-V only. -->
+            <exclusions>
+                <exclusion><groupId>dev.supirvast</groupId><artifactId>vast</artifactId></exclusion>
+                <exclusion><groupId>dev.supirvast</groupId><artifactId>vastir-tools-windows</artifactId></exclusion>
+            </exclusions>
         </dependency>
         <!-- The automation sockets, remote control and diagnostics, as a framework component: in every build, the
              release one too, off until the launch or the title bar's plug switches one on, and the plug's lamps
@@ -181,6 +189,37 @@
             </plugins>
         </pluginManagement>
         <plugins>
+            <!-- Size probe: this application's own fonts, Latin-1 and punctuation only, in place of vexelray-text's
+                 standard set (every glyph of Noto Sans and Noto Sans Mono). Recipes.fonts() selects them, and the
+                 native-min profile leaves the standard atlases out of the image. -->
+            <plugin>
+                <groupId>dev.vexelray</groupId>
+                <artifactId>vexelray-msdf-maven-plugin</artifactId>
+                <version>${vexelray.version}</version>
+                <executions>
+                    <execution>
+                        <id>generate-fonts</id>
+                        <goals><goal>generate-atlas</goal></goals>
+                        <configuration>
+                            <outputDir>${project.build.outputDirectory}/dev/vexelray/vexelraymini/fonts</outputDir>
+                            <families>
+                                <family>
+                                    <name>sans</name>
+                                    <sources><source>${project.basedir}/../vexelray/vexelray-text/fonts/NotoSans-Regular.ttf</source></sources>
+                                    <charset>[0x20, 0x7E] [0xA0, 0xFF] [0x2010, 0x2027] [0x20AC, 0x20AC]</charset>
+                                    <type>${fonts.type}</type>
+                                </family>
+                                <family>
+                                    <name>mono</name>
+                                    <sources><source>${project.basedir}/../vexelray/vexelray-text/fonts/NotoSansMono-Regular.ttf</source></sources>
+                                    <charset>[0x20, 0x7E] [0xA0, 0xFF] [0x2010, 0x2027] [0x20AC, 0x20AC]</charset>
+                                    <type>${fonts.type}</type>
+                                </family>
+                            </families>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <!-- Stamps this build with the exact source of its binaries (the commit, plus a digest of any uncommitted
                  change), so whatever is built on it knows what it was built from. See vexelray-build/README.md. -->
             <plugin>
@@ -339,6 +378,28 @@
                         <groupId>org.graalvm.buildtools</groupId>
                         <artifactId>native-maven-plugin</artifactId>
                         <extensions>true</extensions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!-- Size probe: native-release plus whatever the current experiment adds. Used with -Pnative-release,native-min. -->
+        <profile>
+            <id>native-min</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <configuration>
+                            <buildArgs combine.children="append">
+                                <buildArg>-Os</buildArg>
+                                <buildArg>-march=compatibility</buildArg>
+                                <buildArg>--enable-sbom=false</buildArg>
+                                <buildArg>--emit=build-report</buildArg>
+                                <buildArg>-H:IncludeResources=dev/vexelray/vexelraymini/fonts/.*.(json|rgba|r8)</buildArg>
+                                <buildArg>-H:ExcludeResources=dev/vexelray/text/atlas/.*</buildArg>
+                            </buildArgs>
+                        </configuration>
                     </plugin>
                 </plugins>
             </build>
