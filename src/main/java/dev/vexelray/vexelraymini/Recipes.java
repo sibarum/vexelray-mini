@@ -22,7 +22,8 @@ final class Recipes {
 
     /**
      * Latin-1 and punctuation, baked by this build (see the pom), in place of vexelray-text's full Noto faces. Their
-     * type, sdf or msdf, is the pom's {@code fonts.type}.
+     * type, sdf or msdf, is the pom's {@code fonts.type}, and the framework draws with the canvas shader for it: for
+     * sdf, one whose text reads one channel and takes no median.
      */
     @Provides
     FontSet fonts() {
