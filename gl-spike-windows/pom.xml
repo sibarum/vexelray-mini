@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- The GL spike: one canvas batch drawn with OpenGL 3.3 core on a vexelray-os-windows window, by the canvas
+         shader SupirVast compiled, translated to GLSL 330 (tools/make-glsl.sh). A project of its own, not a module of
+         vexelray-mini: its WGL code is Windows-only, which is what the -windows name tells vexelray-build's isolate
+         goal, and it shares nothing with the application but the stack.
+
+         mvn compile exec:exec            draws, writes target/gl-spike.png, shows it for 3 seconds -->
+    <groupId>dev.vexelray</groupId>
+    <artifactId>gl-spike-windows</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>25</maven.compiler.release>
+        <vexelray.version>0.1.2-SNAPSHOT</vexelray.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>dev.vexelray</groupId>
+            <artifactId>vexelray-canvas</artifactId>
+            <version>${vexelray.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.vexelray</groupId>
+            <artifactId>vexelray-text</artifactId>
+            <version>${vexelray.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.vexelray</groupId>
+            <artifactId>vexelray-os-api</artifactId>
+            <version>${vexelray.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>dev.vexelray</groupId>
+            <artifactId>vexelray-os-windows</artifactId>
+            <version>${vexelray.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The same fonts as vexelray-mini: Latin-1 and punctuation, SDF. -->
+            <plugin>
+                <groupId>dev.vexelray</groupId>
+                <artifactId>vexelray-msdf-maven-plugin</artifactId>
+                <version>${vexelray.version}</version>
+                <executions>
+                    <execution>
+                        <id>generate-fonts</id>
+                        <goals><goal>generate-atlas</goal></goals>
+                        <configuration>
+                            <outputDir>${project.build.outputDirectory}/dev/vexelray/vexelraymini/fonts</outputDir>
+                            <families>
+                                <family>
+                                    <name>sans</name>
+                                    <sources><source>${project.basedir}/../../vexelray/vexelray-text/fonts/NotoSans-Regular.ttf</source></sources>
+                                    <charset>[0x20, 0x7E] [0xA0, 0xFF] [0x2010, 0x2027] [0x20AC, 0x20AC]</charset>
+                                    <type>sdf</type>
+                                </family>
+                                <family>
+                                    <name>mono</name>
+                                    <sources><source>${project.basedir}/../../vexelray/vexelray-text/fonts/NotoSansMono-Regular.ttf</source></sources>
+                                    <charset>[0x20, 0x7E] [0xA0, 0xFF] [0x2010, 0x2027] [0x20AC, 0x20AC]</charset>
+                                    <type>sdf</type>
+                                </family>
+                            </families>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>dev.vexelray.build</groupId>
+                <artifactId>vexelray-build-maven-plugin</artifactId>
+                <version>${vexelray.version}</version>
+                <executions>
+                    <execution>
+                        <goals><goal>isolate</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <release>${maven.compiler.release}</release>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <executable>${java.home}/bin/java</executable>
+                    <classpathScope>runtime</classpathScope>
+                    <commandlineArgs>--enable-native-access=ALL-UNNAMED -classpath %classpath dev.vexelray.vexelraymini.glspike.GlSpike ${project.build.directory}/gl-spike.png 3</commandlineArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
