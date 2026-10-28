@@ -23,6 +23,7 @@ import dev.vexelray.framework.shell.VexelApplication;
  * VexelrayMini                     the editor, on the folder it was last showing (or the working directory)
  * VexelrayMini &lt;path&gt;...          open these: a folder becomes the navigator's root, a file a tab
  * VexelrayMini &lt;frames&gt;            run a fixed number of frames and quit (a script, not a session)
+ * VexelrayMini --benchmark=true    time the About intro, print one benchmark: line, and quit (Benchmark)
  * VexelrayMini --key=value         override a setting for this launch
  * </pre>
  *

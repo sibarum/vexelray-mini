@@ -8,8 +8,10 @@ Keep an entry short enough that it does not need editing, and delete it when it 
 
 ## Next
 
-- [ ] Decide what this application is. It starts as an editor because an editor reaches every seam; keep the parts
-      yours needs and delete the rest. `Recipes` is the place to start, since every part is one method there.
+- [ ] The installer reads `--benchmark=true`'s line and saves `motion-off` as reduced motion for every application
+      (`SuiteGraphics`). The probe only prints its verdict.
+- [ ] Run the benchmark once with the window visible: an agent's runs are cloaked, so their numbers prove the
+      plumbing, not this machine.
 - [ ] Replace the palette anchors in `Look.java` with the design's, measured in Oklab. See the note in that file
       about which authored colours the construction can reproduce and which have to be declared.
 

@@ -1,9 +1,14 @@
 package dev.vexelray.vexelraymini;
 
 import dev.vexelray.framework.api.Configuration;
+import dev.vexelray.framework.api.MainThread;
 import dev.vexelray.framework.api.Provides;
+import dev.vexelray.framework.api.Setting;
 import dev.vexelray.framework.shell.Appearance;
+import dev.vexelray.framework.shell.Shell;
+import dev.vexelray.framework.shell.Windows;
 import dev.vexelray.gui.core.Gui;
+import dev.vexelray.gui.core.app.GuiApp;
 import dev.vexelray.gui.core.Node;
 import dev.vexelray.gui.core.layout.LayoutEnums.Direction;
 import dev.vexelray.gui.core.layout.Length;
@@ -38,6 +43,22 @@ final class Recipes {
                         sample(gui, "sans", 1f), sample(gui, "mono", 1f),
                         sample(gui, "sans", 2.5f), sample(gui, "sans", 8f));
         return new Started();
+    }
+
+    /**
+     * {@code --benchmark=true} times the About window's intro, prints the verdict and quits; see {@link Benchmark}.
+     * Built either way, armed only when asked. Main-thread, since it takes the {@code GuiApp}; what its offload task
+     * reads of it is the loop's counters, which any thread may.
+     */
+    @Provides
+    @MainThread
+    Benchmark benchmark(Gui gui, Windows windows, GuiApp app, Shell shell,
+                        @Setting(value = "benchmark", def = "false") boolean on) {
+        Benchmark benchmark = new Benchmark(gui, windows, app, shell.lanes().offload());
+        if (on) {
+            benchmark.arm();
+        }
+        return benchmark;
     }
 
     /**
