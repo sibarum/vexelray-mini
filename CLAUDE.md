@@ -17,6 +17,8 @@ part.
   lane and reads the frame loop's counters afterwards; nothing of it runs inside the frame loop.
 - **Code with no `Gui` in it** goes in a sub-package with public types (as `bench/` does with `FrameRun`), so it can
   be unit tested without a window.
+- **`install/`** is the installer's side of the benchmark: `BenchmarkRunner` runs `--benchmark=true` as a child
+  process and never throws, and `SuiteMotion` saves `motion-off` in the suite's graphics store.
 - **Landmarks**: this application names none of its own yet. A control a test needs to reach gets a named landmark
   constant, not a string literal; the benchmark finds the title bar's mark by `TitleBar.MARK`.
 - **`gl-spike-windows/`** is a Maven project of its own, not a module: build and run it from inside that folder.

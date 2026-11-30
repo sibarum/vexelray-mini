@@ -8,8 +8,8 @@ Keep an entry short enough that it does not need editing, and delete it when it 
 
 ## Next
 
-- [ ] The installer reads `--benchmark=true`'s line and saves `motion-off` as reduced motion for every application
-      (`SuiteGraphics`). The probe only prints its verdict.
+- [ ] The graphical installer calls `install/BenchmarkRunner` and `SuiteMotion` once the applications are in place.
+      Both exist and are tested with stub children; nothing calls them yet.
 - [ ] Run the benchmark once with the window visible: an agent's runs are cloaked, so their numbers prove the
       plumbing, not this machine.
 - [ ] Replace the palette anchors in `Look.java` with the design's, measured in Oklab. See the note in that file

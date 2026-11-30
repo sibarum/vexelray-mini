@@ -25,7 +25,7 @@ mvn compile exec:exec -Dapp.args=--benchmark=true         # time the About intro
 mvn compile exec:exec -Dapp.args=120                      # 120 frames and quit
 mvn compile exec:exec -Dautomation=0                      # a driving socket on a free port (see Taking a screenshot)
 mvn compile exec:exec -Dfonts.type=msdf                   # bake the fonts as MSDF (three channels) instead of SDF
-mvn test                                                  # the benchmark's arithmetic (FrameRun)
+mvn test                                                  # the benchmark's arithmetic, and the installer's runner on stub children
 ```
 
 ## What it shows
@@ -58,8 +58,16 @@ benchmark: frames=<n> fps=<f> median=<ms>ms p95=<ms>ms dropped=<n> verdict=motio
 `bench/FrameRun` does the judging, against 60 Hz rather than the display's own rate, which the application cannot
 read. Motion stays on (`motion-on`) from 57 fps with at most 5% of frames dropped; a gap of more than one and a half
 60 Hz frames counts the frames that should have been drawn in it as dropped. Fewer than 10 frames is `unmeasured`.
-The first three frames of the intro are left out, since they pay once for the window's pipelines. Nothing is saved;
-`docs/TODO.md` has what an installer is meant to do with the line.
+The first three frames of the intro are left out, since they pay once for the window's pipelines. The benchmark itself
+saves nothing.
+
+An installer reads the line through `install/BenchmarkRunner`, which runs the benchmark as a child process with a
+60-second timeout and kills it, and everything it started, if it runs over. A crash, a non-zero exit, a hang, no line
+or a line it cannot read is "no verdict": logged with why, never thrown. `install/SuiteMotion` then saves `motion-off`
+as `reducedMotion=true` in the suite's store, `~/.vexelray/settings.properties` (vexelray-gui's `SuiteGraphics`),
+which every installed application reads at startup. It never speaks over a choice the user made there, marks what it
+writes as its own (`reducedMotion.source=benchmark`) so a later `motion-on` can take it back, and writes nothing for
+no verdict.
 
 The framework gives an application no way to open the About window or to know when its intro runs, so the benchmark
 clicks the mark and hard-codes the intro's 2.8 seconds (`docs/framework-notes.md`, FN-1 and FN-2).
