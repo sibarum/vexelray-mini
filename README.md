@@ -2,10 +2,14 @@
 
 A VexelRay desktop application.
 
-A VexelRay desktop application, generated from the `vexel-desktop` template: a small text editor with tabs, a file
-navigator and Markdown in colour. It is the reference implementation of this stack, so every seam the framework
-offers is wired in the tree you are reading — and it is a working editor, so it is also something to change into
-whatever you are actually building.
+A size probe, generated from the `vexel-desktop` template and then cut down to the smallest application the framework
+will run: a title bar and one line of text, drawn at UI and display sizes, on fonts this build bakes for itself. It
+asks two questions. How small can a release native image of a VexelRay application be? And is this machine fast
+enough to keep animations on? The second is answered by `--benchmark=true`, which times the About window's intro and
+prints a verdict for an installer to read. Beside it, `gl-spike-windows/` is a separate experiment: the canvas shader
+drawn through OpenGL 3.3 core instead of Vulkan.
+
+The template's text editor (tabs, a file navigator, Markdown) was taken out in the commit "Size probe".
 
 ## Run it
 
@@ -14,27 +18,71 @@ mvn compile exec:exec
 ```
 
 `exec:exec` rather than `exec:java`, so native access can be enabled for Panama FFM. The window comes up where you
-last left it, at 1180x720 the first time, with the folder and the files you last had open. The first time,
-the navigator shows the working directory.
+last left it, at 1180x720 the first time.
 
 ```
-mvn compile exec:exec "-Dapp.args=C:/notes"               # open a folder (or files) named on the command line
+mvn compile exec:exec -Dapp.args=--benchmark=true         # time the About intro, print one benchmark: line, quit
 mvn compile exec:exec -Dapp.args=120                      # 120 frames and quit
 mvn compile exec:exec -Dautomation=0                      # a driving socket on a free port (see Taking a screenshot)
-mvn test                                                  # the model, the file policy, Markdown, the real tree headless
+mvn compile exec:exec -Dfonts.type=msdf                   # bake the fonts as MSDF (three channels) instead of SDF
+mvn test                                                  # the benchmark's arithmetic (FrameRun)
 ```
+
+## What it shows
+
+Under the title bar, the same line four times: in the sans face at 1 rem, the size UI text is drawn at, in the mono
+face at 1 rem, and in the sans face at 2.5 and 8 rem. At 8 rem a glyph is four times the atlas's 32 px em, which is
+where a one-channel field's corners have rounded and three channels' have not. `docs/sdf-vs-msdf.png` compares the
+two types.
+
+The fonts are not vexelray-text's full Noto faces. The pom's `vexelray-msdf-maven-plugin` bakes NotoSans-Regular and
+NotoSansMono-Regular from the `vexelray` checkout beside this one, with only ASCII, Latin-1, general punctuation and
+the euro sign, as `fonts.type` says: `sdf` (the default, one channel) or `msdf`. The framework picks the canvas shader
+for that type, so SDF text reads one channel and takes no median.
+
+The title bar is the framework's, with all it carries: the mark, which opens the About window and plays its intro;
+the camera, which takes a screenshot or records video (AV1 into Matroska, through `vexelray-codec-record`); and the
+plug for the automation sockets.
+
+## The benchmark
+
+`--benchmark=true` asks whether this machine draws the About window's intro smoothly enough to keep animations on.
+It waits for the title bar's mark to be laid out, clicks it the way automation does, waits six seconds, and reads
+the intro's frames back afterwards from the starts the frame loop keeps of its last presented frames, so the loop
+does nothing while it is being measured. Then it prints one line on stdout and closes the window:
+
+```
+benchmark: frames=<n> fps=<f> median=<ms>ms p95=<ms>ms dropped=<n> verdict=motion-on|motion-off|unmeasured
+```
+
+`bench/FrameRun` does the judging, against 60 Hz rather than the display's own rate, which the application cannot
+read. Motion stays on (`motion-on`) from 57 fps with at most 5% of frames dropped; a gap of more than one and a half
+60 Hz frames counts the frames that should have been drawn in it as dropped. Fewer than 10 frames is `unmeasured`.
+The first three frames of the intro are left out, since they pay once for the window's pipelines. Nothing is saved;
+`docs/TODO.md` has what an installer is meant to do with the line.
+
+The framework gives an application no way to open the About window or to know when its intro runs, so the benchmark
+clicks the mark and hard-codes the intro's 2.8 seconds (`docs/framework-notes.md`, FN-1 and FN-2).
 
 ## A native executable
 
-Two builds, made with GraalVM native-image (a GraalVM JDK as `JAVA_HOME`, and Visual Studio with the "Desktop
+Builds made with GraalVM native-image (a GraalVM JDK as `JAVA_HOME`, and Visual Studio with the "Desktop
 development with C++" workload):
 
 ```
-native-build.cmd -Pnative-release package -DskipTests   # target/vexelray-mini.exe        what ships: no console
-native-build.cmd -Pnative package -DskipTests           # target/vexelray-mini-debug.exe  a console: prints the automation port line
+native-build.cmd -Pnative-release package -DskipTests              # target/vexelray-mini.exe        what ships: no console
+native-build.cmd -Pnative package -DskipTests                      # target/vexelray-mini-debug.exe  a console: prints the automation port line
+native-build.cmd -Pnative-release,native-min package -DskipTests   # target/vexelray-mini.exe        the size probe
 ```
 
-Both carry the automation sockets, off until asked for ([Automation](#automation)), so ottermate can drive either.
+`native-min` is `native-release` plus whatever the current size experiment adds: at present `-Os`,
+`-march=compatibility`, no SBOM, a build report, this build's fonts included and vexelray-text's standard atlases
+left out.
+
+All of them carry the automation sockets, off until asked for ([Automation](#automation)), so ottermate can drive any
+of them. The native profiles also unpack the recording encoder into `target/ffmpeg-record` beside the executable,
+where a native image looks for it, and zip it for the installer; without it a native build offers "Record video to
+file…" and fails when it is clicked.
 
 On Linux there is one build, with no console subsystem or icon step to choose, and plain `mvn`:
 
@@ -60,13 +108,8 @@ only the entries that name this program.
 taskbar button wear it (`@VexelApp(icon = VexelrayMini.ICON)`; the pom puts it on the class path), and so does the
 title bar the framework draws; the `.exe` links it (`src/main/rc/vexelray-mini.rc`), and so Explorer, a shortcut and a
 pinned button show it too. It starts as the framework's "new app" mark, whose source is `vexelray-mini.svg` beside it.
-
-A second window — a viewer, a settings window — wears the window mark, on the taskbar and in its title bar, with
-nothing to write: declare it in a recipe with `windows.named(...)`, and the framework builds its tree and claims it
-wearing `shell.windowMark()`. That mark is this same one unless
-a `vexelray-mini-window.ico` sits beside it, which is then found by name and registered for the native image with
-the mark. The VexelRay suite's applications ship one: a band of the application's colour over its glyph, so a
-second window reads as its own and is still told apart from the main one.
+The pom also bakes that SVG into an art pair, `/vexelray-mini.pair` beside the `.ico`, which the About window condenses
+out of its distance field as it opens.
 
 To make it yours, draw a 64x64 SVG and render it at every size Windows asks for, 16 to 256 px, into that `.ico` —
 `vex-suite-common`'s `tools/Ico.java` does exactly this, from each size's own rasterisation rather than shrinking the
@@ -76,46 +119,18 @@ a compile error; one that does not decode costs the window its mark, logged, and
 Run from `mvn exec:exec`, the process is `java.exe`, so the window and its taskbar button wear the mark but Windows
 groups the button with other Java programs, and pinning it pins Java. The native executable has neither problem.
 
-## Using it
-
-| Keys | Does |
-| --- | --- |
-| Ctrl+L | the path bar: type a folder to show it, a file to open it, a new name to create it; Enter goes |
-| Ctrl+S | save |
-| Ctrl+W | close the tab (asks if it is unsaved) |
-| Ctrl+Tab, Ctrl+PageDown / Ctrl+Shift+Tab, Ctrl+PageUp | next / previous tab |
-| Ctrl+Shift+E | put the keyboard in the navigator |
-| Ctrl+F | find in the file (Enter / Shift+Enter step, Escape closes) |
-| Ctrl+Z / Ctrl+Y | undo / redo |
-| Ctrl+= / Ctrl+- / Ctrl+0 | zoom |
-
-Selecting a file in the navigator opens it — a click, or walking the tree with the arrow keys, which keep the
-keyboard in the tree. A tab's menu has Save, Close, Close others, Close all and Reveal in navigator. A bullet in
-front of a tab's name means unsaved changes; closing anything unsaved asks first, and so does quitting.
-
-There is no file dialog, by choice: the path bar is the whole of "open", and it works the same in a test as in use. The
-framework brings native pickers (`Dialogs.openFile`, `openFolder`, `saveFile`) for a project that wants them.
-
 ## How it is put together
-
-Read these in this order.
 
 | File | What belongs in it |
 | --- | --- |
-| `Recipes.java` | **what this application builds.** One `@Provides` method per part; `VexelrayMiniAppWiring`, which builds them in order, is generated from it while the project compiles. A part's phase is the latest phase of anything it takes, so there is none to declare. New parts go here. |
-| `Doc.java`, `Model.java` | the shape of the session — which files, which in front, which unsaved, which folder — as one immutable value, changed only by functions of the current value, committed through atchung's `State`. |
-| `Ui.java` | the window. Holds no state; `show(Doc)` writes everything derived from the session. |
-| `Workspace.java`, `Buffer.java` | the tab bar and one `Buffer` per tab: a `TextField`, its spans, its save bookkeeping. |
-| `Navigator.java`, `FolderSource.java` | the path bar and the file tree, over the disk, read lazily off the frame loop. |
-| `Actions.java` | every command, the questions some of them ask, and the close gate. |
-| `Session.java` | what comes back next time, in the framework's one settings store. |
-| `Motion.java` | the one tempo every widget moves at, on the framework's clock. |
-| `text/TextFile.java`, `text/Markdown.java` | **code with no `Gui` in it**, in a sub-package with public types: the policy between bytes and text, and Markdown as spans. Testable in milliseconds; this is where a real application's non-GUI code goes. |
+| `Recipes.java` | **what this application builds.** One `@Provides` method per part: the look, the fonts, the window's tree, and the benchmark. `VexelrayMiniAppWiring`, which builds them in order, is generated from it while the project compiles. A part's phase is the latest phase of anything it takes, so there is none to declare. |
+| `VexelrayMini.java`, `VexelrayMiniApp.java` | the entry point and the constants, and the `@VexelApp` declaration, which names `AutomationStarter`. |
+| `Look.java` | the palette, as Oklab anchors the framework's `Palette` derives the rest from. |
+| `Benchmark.java` | `--benchmark=true`: clicks the mark, waits, reads the frame starts back and reports. Built in every run, armed only when asked. |
+| `bench/FrameRun.java` | **code with no `Gui` in it**, in a sub-package with public types: one measured run of an animation, its numbers, its verdict and the line it prints. Tested in milliseconds by `FrameRunTest`. |
 
-`VexelrayMini.java` is the entry point and the constants, and nothing else. The application edge — input, the
-clipboard, window memory, the clock, the frame loop with its wakes and its pacing, the dialogs, the command line and
-the shutdown order — is `vexelray-framework`'s. `Look.java`, `Type.java` and `Landmarks.java` are the three
-vocabularies: colour, size, and the names an automation script is allowed to depend on.
+The application edge — input, the clipboard, window memory, the clock, the frame loop with its wakes and its pacing,
+the title bar, the About window, the command line and the shutdown order — is `vexelray-framework`'s.
 
 ### Phases
 
@@ -127,46 +142,50 @@ constraints structural instead of remembered:
 | `CONFIG` | the settings store and the look — values, before there is a `Gui` to apply them to |
 | `MODEL` | what the application knows, before there is anything to draw it with |
 | `GUI` | the `Gui` and the clock; the theme applied and the zoom range set, before the first widget |
-| `TREE` | the widgets: the first phase a part is handed the `Gui`, so anything taking it lands here. Buildable with no window, which is what lets a test build it with no GPU |
+| `TREE` | the widgets: the first phase a part is handed the `Gui`, so anything taking it lands here. Buildable with no window |
 | `WINDOW` | the device and the window handle. Main-thread from here on |
 | `ATTACH` | anything that needed the handle: chrome controls, the close gate, the driving socket |
 
-Open `target/generated-sources/annotations/.../VexelrayMiniAppWiring.java` after a build to see which part landed where.
+The benchmark takes the `GuiApp`, so it is built in `ATTACH`, after the main window is claimed. Open
+`target/generated-sources/annotations/.../VexelrayMiniAppWiring.java` after a build to see which part landed where.
 
 ### Threading, in one paragraph
 
-The GUI loop runs on the main thread, which owns Vulkan, the window and present. Every handler — a click, a key, a
-submitted path — runs on the handler lane, and every read and write of a file runs on the offload lane, so a slow
-disk is never a frozen window (the lanes are named in the framework's `docs/threading.md`). They meet at `Model`,
-whose compare-and-set puts concurrent changes in an order. A listener registered with `Model.onChange` fires on the
-committing thread; writing a node's props from there is correct, because a prop written off the GUI thread is applied
-by the next drain. Two rules keep it deadlock-free, and both are written on `Workspace`: nothing commits to the model
-while holding the workspace's lock, and nothing a model listener reaches takes it. Nothing inside the frame loop
-reads the model.
+The GUI loop runs on the main thread, which owns Vulkan, the window and present. The benchmark does all its work on
+the offload lane (the lanes are named in the framework's `docs/threading.md`), since most of it is waiting: it polls
+the layout snapshot for the mark, clicks it through a `Cursor` on the ordinary input topic, sleeps, and then reads the
+loop's presented-frame counters, which any thread may read. Nothing inside the frame loop knows it is being timed.
 
-### Spans
+## The GL spike
 
-`Markdown.spans` is a pure function from text to `Span`s — foreground, background, underline — and `Buffer` runs it
-on the offload lane (`gui.async`) after each edit and hands the result to the field. The text is never changed; the field draws the
-colours and moves each span with its text as you type. A `.txt` file gets none.
+`gl-spike-windows/` is a Maven project of its own, not a module of this one: its WGL code is Windows-only, which the
+`-windows` name tells vexelray-build's `isolate` goal, and it shares nothing with the application but the stack. It
+draws one canvas batch with an OpenGL 3.3 core context on a window `vexelray-os-windows` made, through the canvas
+shader SupirVast compiled for Vulkan, translated to GLSL 330. The shadelet tables, a storage buffer under Vulkan, are
+a buffer texture there, and each face is an R8 texture. It renders into a framebuffer, writes `target/gl-spike.png`,
+and shows it in the window for three seconds:
 
-### Motion
+```
+cd gl-spike-windows
+mvn compile exec:exec
+```
 
-The widgets animate only when handed a ramp, and without one they cut — so leaving the clock out costs no error,
-only a stiffer window. `Motion` makes the ramps from the framework's clock: the tabs slide, folders open, and a cue
-rings a tab you asked to open that was already open, or the status line when something was refused.
+The GLSL is committed. `tools/make-glsl.sh` regenerates it from the installed `vexelray-canvas` jar: spirv-cross,
+then `tools/Gl330.java`.
 
 ## The stack
 
 Everything below is installed locally rather than downloaded, so `mvn install` in each of those projects has to have
-happened at least once. If the build cannot resolve them, that is why.
+happened at least once. If the build cannot resolve them, that is why. The font baking also reads the TTFs out of the
+`vexelray` checkout beside this one.
 
 | what | why it is here |
 | --- | --- |
 | `vexelray-framework-shell`, `-automation`, `-processor` | the application edge, the driving socket, and the processor that writes the wiring |
-| `vexelray-gui-widget` | the widgets: `Tabs`, `TreeView`, `TextField`, `SplitPane`, `StatusBar`, `Cues` |
-| `vexelray-gui-krono` | the clock: every transition and cue |
-| `vexelray-gui-automation` | driving the running app the way a person does — a debugging instrument |
+| `vexelray-gui-widget` | the widgets: `TitleBar` |
+| `vexelray-gui-krono` | the clock: the About intro's animation |
+| `vexelray-gui-automation` | driving the running app the way a person does; the benchmark's `Cursor` |
+| `vexelray-codec-record` | the title bar camera's video recording, found through `ServiceLoader` |
 | `tactroller-atchung` | keyboard and pointer input onto an atchung bus (brings `atchung-core`) |
 | `tactroller-clipboard` | the OS clipboard, with no input-subsystem coupling |
 | `vexelray-os-*`, `tactroller-*` | picked by an OS-activated profile; exactly one activates |
@@ -215,8 +234,8 @@ ottermate --zoom 1.5 --dpi 2 --size 1600x900 shot big.png --launch ...   # pixel
 ottermate --size 36emx20em shot smallest.png --launch ...                # the minimum, in em
 ```
 
-The landmarks in `Landmarks.java` are the names a script uses: `await status.file notes.md` waits for a file to be in
-front, and `await path <folder>` for the navigator to be showing one. `ottermate help` lists every verb.
+This application names no landmarks of its own; the framework's title bar has its own (the benchmark finds the mark
+by `TitleBar.MARK`). `ottermate help` lists every verb.
 
 ## Logging
 
@@ -229,14 +248,15 @@ The framework configures logging for you, before anything else runs, and the def
 | driven by `ottermate` or `-Dautomation` | debug | `…/vexelray-mini.log`, **trace**, with a probe trace beside it |
 | a native image | warnings | `~/.vexelray-mini/logs/vexelray-mini.log`, info |
 
-Write to it with a logger, not `System.out` — `Actions` does, as `vexelray-mini.files`:
+Write to it with a logger, not `System.out` — `Benchmark` does, as `vexelray-mini.benchmark`. Its one `System.out`
+line is the `benchmark:` line, which is for another program to parse:
 
 ```java
-private static final Log LOG = Log.of("vexelray-mini.files");   // sibarum.probe.Log
-LOG.warn("could not save {}", path, exception);               // the exception goes last; its stack reaches the file
+private static final Log LOG = Log.of("vexelray-mini.benchmark");   // sibarum.probe.Log
+LOG.error("the benchmark failed", failed);                          // the exception goes last; its stack reaches the file
 ```
 
-`--log=debug` (or `off`) changes the level for one launch, and `-Dlog.level.vexelray-mini.files=trace` raises one
+`--log=debug` (or `off`) changes the level for one launch, and `-Dlog.level.vexelray-mini.benchmark=trace` raises one
 logger. Levels, settings and the rules for what belongs at which level are in `atchung/docs/logging.md`.
 
 ## The three documents

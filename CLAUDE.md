@@ -1,9 +1,11 @@
 # Working in Vexelray mini
 
 Vexelray mini is a VexelRay desktop application, generated from `vexelray-framework`'s `vexel-desktop` template. It
-started as the template's reference application, a small tabbed text editor with a file navigator, and is being
-turned into something else. [README.md](README.md) is the tour: read its *How it is put together* section before
-changing anything, and `Recipes.java` before adding a part.
+started as the template's reference application, a small tabbed text editor, and is now a size probe: a title bar
+and one line of text on fonts the build bakes itself, a `--benchmark=true` that times the About window's intro and
+says whether to keep motion on, and a separate OpenGL experiment in `gl-spike-windows/`. [README.md](README.md) is
+the tour: read its *How it is put together* section before changing anything, and `Recipes.java` before adding a
+part.
 
 ## Where things are
 
@@ -11,12 +13,13 @@ changing anything, and `Recipes.java` before adding a part.
   is generated from it by an annotation processor while the project compiles. Nobody writes it, so never create
   or edit a file of that name. After a build it is in `target/generated-sources/annotations/`, and it shows what is
   built in which phase.
-- **`Model.java` and `Doc.java`** hold all of the application's state, as one immutable value that is replaced, never
-  mutated. `Ui.java` holds no state.
-- **Code with no `Gui` in it** goes in a sub-package with public types (as `text/` does), so it can be unit tested
-  without a window.
-- **`Landmarks.java`** names everything an automation script may refer to. A new control a test needs to reach gets
-  a landmark there, not a string literal.
+- **`Benchmark.java`** is `--benchmark=true`, built in every run and armed only when asked. It works on the offload
+  lane and reads the frame loop's counters afterwards; nothing of it runs inside the frame loop.
+- **Code with no `Gui` in it** goes in a sub-package with public types (as `bench/` does with `FrameRun`), so it can
+  be unit tested without a window.
+- **Landmarks**: this application names none of its own yet. A control a test needs to reach gets a named landmark
+  constant, not a string literal; the benchmark finds the title bar's mark by `TitleBar.MARK`.
+- **`gl-spike-windows/`** is a Maven project of its own, not a module: build and run it from inside that folder.
 - **Icons** come from the suite's set, `dev.vexelray.gui.icons.Icon`, first. An icon it does not have, and only this
   application draws, goes in `src/main/icons/small` or `large` (SVG, or a black-on-white or transparent PNG), and the
   build bakes it into `VexelrayMiniIcon`, which goes anywhere an `Icon` does. Never draw an icon in code or load an
@@ -34,10 +37,8 @@ them even when a shortcut looks harmless:
 - **Nothing reflects.** No `Class.forName`, no runtime annotation reads, no reflective serialization. This compiles to
   a GraalVM native image, and the framework's wiring is generated at compile time so that nothing needs reflection.
 - **Nothing in the frame loop allocates, logs or blocks.** No disk, no network, no locks there.
-- **Vulkan, the window and present stay on the main thread.** Handlers run on the handler lane, and disk work goes to
-  the offload lane (`gui.async`). README's *Threading, in one paragraph* is the whole model, and its two lock rules are written on
-  `Workspace`: nothing commits to the model while holding the workspace lock, and nothing reached from a model
-  listener takes it.
+- **Vulkan, the window and present stay on the main thread.** Handlers run on the handler lane, and disk work and waiting go to
+  the offload lane. README's *Threading, in one paragraph* says how the benchmark uses it.
 - **All input comes through tactroller.** No polling the OS keyboard, and no native listener of your own.
 - **Log through `sibarum.probe.Log`**, as `Log.of("vexelray-mini.<area>")`. stdout is for lines another program parses
   (`automation: localhost:<port>`), and for nothing else, including diagnostics.
@@ -51,7 +52,7 @@ them even when a shortcut looks harmless:
 
 ```
 mvn compile exec:exec                       # run it
-mvn test                                    # unit tests, and the real window tree built headless
+mvn test                                    # unit tests: FrameRun, the benchmark's arithmetic
 native-build.cmd -Pnative package -DskipTests   # the native debug build, target/vexelray-mini-debug.exe
 ```
 

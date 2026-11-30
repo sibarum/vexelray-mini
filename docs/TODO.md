@@ -17,6 +17,6 @@ Keep an entry short enough that it does not need editing, and delete it when it 
 
 ## Later
 
-- [ ] Automation coverage: `--automation=0` (or `-Dautomation=0`) opens a driving socket on a free port and prints it, and the landmarks in `Landmarks.java` are
-      already the names a script would use. One scripted run through the main path is worth more than several
+- [ ] Automation coverage: `--automation=0` (or `-Dautomation=0`) opens a driving socket on a free port and prints it, and the title bar's landmarks
+      are the names a script would use. One scripted run through the main path is worth more than several
       unit tests of the view.
